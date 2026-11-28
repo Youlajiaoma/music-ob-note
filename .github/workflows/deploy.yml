@@ -73,6 +73,33 @@ jobs:
         working-directory: quartz-engine
         run: npm ci
 
+      - name: Read pinned Quartz Themes version
+        id: quartz-theme
+        run: |
+          node -e '
+            const fs = require("node:fs")
+            const lock = JSON.parse(fs.readFileSync("quartz.lock.json", "utf8"))
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "commit=" + lock.plugins["quartz-themes"].commit + "\n")
+          '
+
+      - name: Fetch pinned Quartz Themes plugin
+        uses: actions/checkout@v5
+        with:
+          repository: saberzero1/quartz-themes
+          ref: ${{ steps.quartz-theme.outputs.commit }}
+          path: quartz-theme-source
+          sparse-checkout: plugin
+          persist-credentials: false
+
+      - name: Build pinned Quartz Themes plugin
+        working-directory: quartz-engine
+        run: |
+          mkdir -p .quartz/plugins/quartz-themes
+          cp -a ../quartz-theme-source/plugin/. .quartz/plugins/quartz-themes/
+          cd .quartz/plugins/quartz-themes
+          npm ci --ignore-scripts
+          npm run build
+
       - name: Install Quartz plugins
         if: steps.quartz-deps-cache.outputs.cache-hit != 'true'
         working-directory: quartz-engine
